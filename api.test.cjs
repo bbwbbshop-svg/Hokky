@@ -1,0 +1,6 @@
+const test=require('node:test'),a=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const code=fs.readFileSync(__dirname+'/api.js','utf8');
+function boot(key='sb_publishable_test'){let requests=[],session=null;const ctx={window:{HOKKY_CONFIG:{url:'https://test.supabase.co',key}},localStorage:{getItem:()=>session,setItem:(k,v)=>session=v,removeItem:()=>session=null},fetch:async(url,opts)=>{requests.push({url,opts});return {ok:true,json:async()=>url.includes('grant_type=password')?{access_token:'session-token',refresh_token:'refresh-token',expires_in:3600}:{ok:true}}},Date,JSON,Error,atob};vm.runInNewContext(code,ctx);return {api:ctx.window.API,requests}}
+test('guest RPC uses public API key without editor credentials',async()=>{const {api,requests}=boot();await api.rpc('hk_guest',{p_token:'x',p_password:null});a.equal(requests[0].opts.headers.apikey,'sb_publishable_test');a.equal(requests[0].opts.headers.Authorization,undefined)});
+test('signed in editor RPC uses auth JWT',async()=>{const {api,requests}=boot();await api.login('editor@example.com','test');await api.rpc('hk_save',{p_id:'x'});a.equal(requests[1].opts.headers.Authorization,'Bearer session-token')});
+test('secret keys rejected',()=>{a.equal(boot('sb_secret_test').api.configured,false)});
